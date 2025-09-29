@@ -1,0 +1,259 @@
+```html
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>單字練習アプリ — 晨光語彙セット</title>
+  <style>
+    :root{--bg:#f3f4f6;--card:#ffffff;--accent:#2563eb;--muted:#6b7280}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans CJK JP",sans-serif;background:var(--bg);color:#111827}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:920px;background:var(--card);border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.08);padding:28px}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .progress{color:var(--muted);font-size:13px}
+
+    .main-area{display:grid;grid-template-columns:1fr;gap:18px}
+    @media (max-width:900px){.main-area{grid-template-columns:1fr;}}
+
+    .card-inner{border-radius:10px;border:1px solid #e6e9ee;padding:20px}
+    .word{font-size:44px;font-weight:700;letter-spacing:0.02em}
+    .pron{font-size:20px;color:#374151;margin-top:6px}
+
+    .meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+    .chip{background:#f3f4f6;padding:6px 10px;border-radius:999px;font-size:13px;color:#374151}
+
+    .answer{margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px dashed #e6eefb}
+    .label{font-weight:600;margin-bottom:6px}
+
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
+    .btn{padding:9px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn:active{transform:translateY(1px)}
+    .btn-ghost{background:#f3f4f6}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-accent{background:#10b981;color:#fff}
+    .small{font-size:13px;padding:7px 9px;border-radius:7px}
+
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    .kbd{display:inline-block;background:#111827;color:#fff;padding:2px 6px;border-radius:6px;font-size:12px;margin-left:6px}
+
+    /* エラー表示 */
+    #errorBox{display:none;margin-top:12px;padding:10px;border-radius:8px;background:#fff5f5;border:1px solid #ffdddd;color:#8b1e1e}
+    /* small responsive tweaks */
+    @media (max-width:520px){ .word{font-size:36px} .pron{font-size:18px} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="單字練習アプリ — 晨光語彙セット">
+      <header>
+        <h1>單字練習 — 晨光語彙セット</h1>
+        <div class="progress" id="progress">0 / 0</div>
+      </header>
+
+      <div class="main-area">
+        <section>
+          <div class="card-inner">
+            <div class="word" id="word">—</div>
+            <div class="pron" id="pron">—</div>
+
+            <div class="meta">
+              <div class="chip" id="indexChip">0 / 0</div>
+              <div class="chip" id="modeChip">表示モード: 隱藏答案</div>
+            </div>
+
+            <div id="answerArea" class="answer" aria-live="polite">
+              <div id="answerHint">回答を表示するには「顯示答案」ボタンかスペースキーを押してください。</div>
+              <div id="meaningBlock" style="display:none;">
+                <div class="label">意味（日本語）</div>
+                <div id="meaningText"></div>
+                <div style="height:10px"></div>
+                <div class="label">例文（繁體字）</div>
+                <div id="exampleText" style="white-space:pre-wrap"></div>
+              </div>
+            </div>
+
+            <div class="controls">
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn btn-ghost" id="prevBtn" title="前の単語">◀ 上一題</button>
+                <button class="btn btn-primary" id="toggleBtn" title="回答を表示/非表示">顯示答案</button>
+                <button class="btn btn-ghost" id="nextBtn" title="次の単語">下一題 ▶</button>
+              </div>
+
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-accent small" id="shuffleBtn" title="ランダム順">隨機排序</button>
+                <button class="btn btn-ghost small" id="resetBtn" title="リセット">重設</button>
+              </div>
+            </div>
+
+            <div id="errorBox"></div>
+
+            <footer>
+              ヒント: ← → 切換、空白鍵 顯示/隱藏答案。キーボード操作をサポート。
+              <span class="kbd">Space</span>
+            </footer>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        // 最新の「結論」語彙セット（繁體字・注音・日本語意味・例文）
+        const DATA = [
+  {"word":"晨光","pronunciation":"ㄔㄣˊ ㄍㄨㄤ","meaning":"朝の光、朝焼け","example":"清晨的晨光透過窗簾灑在床上，讓人一早就心情舒暢。"},
+  {"word":"清晨","pronunciation":"ㄑㄧㄥ ㄔㄣˊ","meaning":"早朝、明け方","example":"我習慣在清晨跑步，利用安靜的時間整理思緒。"},
+  {"word":"星辰","pronunciation":"ㄒㄧㄥ ㄔㄣˊ","meaning":"星（星々）、夜空の星々（詩的表現）","example":"我們在海邊露營，夜晚仰望滿天星辰，聊到天亮。"},
+  {"word":"時辰","pronunciation":"ㄕˊ ㄔㄣˊ","meaning":"時刻、時間（または古代の時刻単位）","example":"約好下午三時辰在咖啡廳碰面，別遲到以免耽誤討論時間。"},
+  {"word":"徐徐","pronunciation":"ㄒㄩˊ ㄒㄩˊ","meaning":"ゆっくりと、徐々に","example":"春風徐徐吹來，公園裡的花朵悄悄綻放。"},
+  {"word":"徐行","pronunciation":"ㄒㄩˊ ㄒㄧㄥˊ","meaning":"徐行する、ゆっくり進む（速度を落とす）","example":"學校門口請駕駛朋友注意減速徐行，保障學童安全。"},
+  {"word":"虔誠","pronunciation":"ㄑㄧㄢˊ ㄔㄥˊ","meaning":"敬虔で誠実な（信仰や態度が深い）","example":"他以虔誠的態度參與儀式，讓人對他的誠意印象深刻。"},
+  {"word":"燦爛","pronunciation":"ㄘㄢˋ ㄌㄢˋ","meaning":"きらびやかに輝く、まばゆい（光や色が鮮やか）","example":"煙火在夜空中燦爛綻放，觀眾報以熱烈掌聲。"},
+  {"word":"絢爛","pronunciation":"ㄒㄩㄢˋ ㄌㄢˋ","meaning":"華やかで豪華な（色や装飾が華麗）","example":"晚會的舞台布置絢爛，讓賓客一入場就驚嘆。"},
+  {"word":"阻攔","pronunciation":"ㄗㄨˇ ㄌㄢˊ","meaning":"阻む、妨げる（行動を阻止する）","example":"警方設路障阻攔可疑車輛，並展開現場搜查。"},
+  {"word":"柵欄","pronunciation":"ㄓㄚˋ ㄌㄢˊ","meaning":"柵、フェンス（境界を仕切る柵）","example":"工地四周立起高大的柵欄，未經許可不得進入。"},
+  {"word":"波瀾","pronunciation":"ㄅㄛ ㄌㄢˊ","meaning":"波、波瀾（出来事の波乱や大きな動き）","example":"公司近期內部人事變動頻仍，讓外界對未來走向產生波瀾。"},
+  {"word":"狂瀾","pronunciation":"ㄎㄨㄤˊ ㄌㄢˊ","meaning":"猛烈な浪、大波（比喩的に大きな動乱）","example":"歷史記載中那段時期如同狂瀾肆虐，許多制度被迫改變。"},
+  {"word":"鮮豔","pronunciation":"ㄒㄧㄢ ㄧㄢˋ","meaning":"鮮やかな色、はっとするほどの色彩","example":"花園裡的花朵色彩鮮豔，吸引很多蝴蝶和遊客。"},
+  {"word":"鮮見","pronunciation":"ㄒㄧㄢˇ ㄐㄧㄢˋ","meaning":"めったに見られない（稀にしか見ない）","example":"這種古老工藝在現代已鮮見，能遇到真是難得的學習機會。"},
+  {"word":"鮮少","pronunciation":"ㄒㄧㄢˇ ㄕㄠˇ","meaning":"めったに少ない、ほとんど～ない","example":"他在這個領域發表文章的機會鮮少，但每次都非常用心。"},
+  {"word":"杜絕","pronunciation":"ㄉㄨˋ ㄐㄩㄝˊ","meaning":"根絶する、完全に断つ","example":"政府推出多項措施，期望杜絕非法傾倒廢棄物的情形。"},
+  {"word":"肚量","pronunciation":"ㄉㄨˋ ㄌㄧㄤˋ","meaning":"度量、心の広さ（または食量）","example":"他為人坦誠寬厚，肚量大，總能包容別人的失誤。"},
+  {"word":"耀眼","pronunciation":"ㄧㄠˋ ㄧㄢˇ","meaning":"眩しく目立つ、すごく目につく","example":"新上市的廣告以耀眼的色彩吸引了大量消費者的目光。"},
+  {"word":"照耀","pronunciation":"ㄓㄠˋ ㄧㄠˋ","meaning":"照らす、輝かせる（光や注目を当てる）","example":"晚霞的光芒照耀著整個湖面，形成一幅美麗的畫面。"},
+  {"word":"活躍","pronunciation":"ㄏㄨㄛˊ ㄩㄝˋ","meaning":"活躍する、積極的に活動する","example":"年輕人在社團中活躍，帶動了更多人參與志願服務。"},
+  {"word":"艷羨","pronunciation":"ㄧㄢˋ ㄒㄧㄢˋ","meaning":"うらやむほど美しい／羨望する（やや文語的）","example":"她的新裝扮令人艷羨，朋友們紛紛詢問購買地點。"},
+  {"word":"翔實","pronunciation":"ㄒㄧㄤˊ ㄕˊ","meaning":"詳しく正確である（詳実）","example":"請你把調查結果整理得翔實，便於上級審閱與決策。"},
+  {"word":"滑翔","pronunciation":"ㄏㄨㄚˊ ㄒㄧㄤˊ","meaning":"滑空する、滑翔する（空中を滑るように進む）","example":"滑翔傘選手利用上升氣流滑翔，欣賞山谷壯麗的景色。"},
+  {"word":"誇耀","pronunciation":"ㄎㄨㄚ ㄧㄠˋ","meaning":"誇示する、自慢して見せびらかす","example":"他總喜歡在社交媒體上誇耀自己的旅遊照片，讓朋友又愛又恨。"},
+  {"word":"但願","pronunciation":"ㄉㄢˋ ㄩㄢˋ","meaning":"〜であればよいのに（願う、切なる希望）","example":"但願明天天氣放晴，我們的戶外活動就能順利舉行。"},
+  {"word":"晨曦","pronunciation":"ㄔㄣˊ ㄒㄧ","meaning":"朝の薄明かり、朝焼けの光（曙光）","example":"在晨曦裡散步，能聽見鳥兒歡快的歌聲，心情特別平靜。"},
+  {"word":"魚苗","pronunciation":"ㄩˊ ㄇㄧㄠˊ","meaning":"稚魚、幼魚（魚の苗）","example":"漁會在河川放流魚苗以恢復魚類族群的數量。"},
+  {"word":"築路","pronunciation":"ㄓㄨˊ ㄌㄨˋ","meaning":"道路を築く、道路を建設する","example":"為了改善交通，市府計畫明年開始在偏鄉築路，提升通行品質。"},
+  {"word":"雅築","pronunciation":"ㄧㄚˇ ㄓㄨˊ","meaning":"上品に建てられた建物／上品な建築（または固有名詞）","example":"這間民宿以雅築風格著稱，裝潢簡約而典雅，吸引許多文青入住。"},
+  {"word":"精誠","pronunciation":"ㄐㄧㄥ ㄔㄥˊ","meaning":"誠心誠意、真心からの努力（精誠）","example":"他以精誠待人，團隊在他的帶領下更加凝聚。"},
+  {"word":"破爛","pronunciation":"ㄆㄛˋ ㄌㄢˋ","meaning":"ぼろぼろ、使い古された（破損状態）","example":"舊衣服破爛不堪，我們決定分類回收或捐贈。"},
+  {"word":"杜塞","pronunciation":"ㄉㄨˋ ㄙㄜˋ","meaning":"塞ぐ、止める、根絶する（杜絶の意で用いる）","example":"加強源頭管控，才能杜塞毒品與非法物資流入的管道。"}
+];
+
+        let items = [...DATA];
+        let idx = 0;
+        let show = false;
+
+        const wordEl = document.getElementById('word');
+        const pronEl = document.getElementById('pron');
+        const progressEl = document.getElementById('progress');
+        const indexChip = document.getElementById('indexChip');
+        const modeChip = document.getElementById('modeChip');
+        const answerHint = document.getElementById('answerHint');
+        const meaningBlock = document.getElementById('meaningBlock');
+        const meaningText = document.getElementById('meaningText');
+        const exampleText = document.getElementById('exampleText');
+        const errorBox = document.getElementById('errorBox');
+
+        function showError(msg) {
+          console.error(msg);
+          errorBox.style.display = 'block';
+          errorBox.textContent = 'エラー: ' + String(msg);
+        }
+
+        function render() {
+          try {
+            const cur = items[idx];
+            if (!cur) throw new Error('データがありません（index=' + idx + ')');
+            wordEl.textContent = cur.word;
+            pronEl.textContent = cur.pronunciation;
+            progressEl.textContent = (idx + 1) + ' / ' + items.length;
+            indexChip.textContent = (idx + 1) + ' / ' + items.length;
+            modeChip.textContent = '表示モード: ' + (show ? '顯示答案' : '隱藏答案');
+
+            if (show) {
+              answerHint.style.display = 'none';
+              meaningBlock.style.display = 'block';
+              meaningText.textContent = cur.meaning;
+              exampleText.textContent = cur.example;
+            } else {
+              answerHint.style.display = '';
+              meaningBlock.style.display = 'none';
+            }
+          } catch (err) {
+            showError(err.message || err);
+          }
+        }
+
+        function toggleAnswer() {
+          try {
+            show = !show;
+            document.getElementById('toggleBtn').textContent = show ? '隱藏答案' : '顯示答案';
+            render();
+          } catch (err) { showError(err); }
+        }
+
+        function next() {
+          try {
+            idx = (idx + 1) % items.length;
+            show = false;
+            document.getElementById('toggleBtn').textContent = '顯示答案';
+            render();
+          } catch (err) { showError(err); }
+        }
+        function prev() {
+          try {
+            idx = (idx - 1 + items.length) % items.length;
+            show = false;
+            document.getElementById('toggleBtn').textContent = '顯示答案';
+            render();
+          } catch (err) { showError(err); }
+        }
+
+        function shuffle() {
+          try {
+            for (let i = items.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [items[i], items[j]] = [items[j], items[i]];
+            }
+            idx = 0; show = false; document.getElementById('toggleBtn').textContent = '顯示答案'; render();
+          } catch (err) { showError(err); }
+        }
+
+        function resetAll() {
+          try {
+            items = [...DATA]; idx = 0; show = false; document.getElementById('toggleBtn').textContent = '顯示答案'; render();
+          } catch (err) { showError(err); }
+        }
+
+        document.getElementById('nextBtn').addEventListener('click', next);
+        document.getElementById('prevBtn').addEventListener('click', prev);
+        document.getElementById('toggleBtn').addEventListener('click', toggleAnswer);
+        document.getElementById('shuffleBtn').addEventListener('click', shuffle);
+        document.getElementById('resetBtn').addEventListener('click', resetAll);
+
+        // keyboard support
+        window.addEventListener('keydown', (e) => {
+          try {
+            if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); toggleAnswer(); }
+            else if (e.key === 'ArrowRight') next();
+            else if (e.key === 'ArrowLeft') prev();
+          } catch (err) { showError(err); }
+        });
+
+        // global error catch (for uncaught errors)
+        window.addEventListener('error', (ev) => {
+          showError(ev.message || '不明なエラー');
+        });
+
+        // initial render
+        render();
+      } catch (err) {
+        const el = document.getElementById('errorBox');
+        if (el) { el.style.display = 'block'; el.textContent = '初期化エラー: ' + String(err); }
+        console.error('初期化エラー', err);
+      }
+    });
+  </script>
+</body>
+</html>
+```
